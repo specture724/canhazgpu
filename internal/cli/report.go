@@ -156,7 +156,10 @@ func displayReport(records []*types.UsageRecord, startTime, endTime time.Time) {
 	fmt.Printf("%s\n", strings.Repeat("-", 75))
 
 	totalGPUHours := totalDuration / 3600.0
+	runs, manual := 0, 0
 	for _, user := range users {
+		runs += userRunCount[user]
+		manual += userManualCount[user]
 		percentage := (userUsage[user] / totalDuration) * 100
 		fmt.Printf("%-20s %15.2f %14.1f%% %10d %10d\n",
 			user,
@@ -167,13 +170,17 @@ func displayReport(records []*types.UsageRecord, startTime, endTime time.Time) {
 	}
 
 	// Display summary
+	share := "0.0%"
+	if totalDuration > 0 {
+		share = "100.0%"
+	}
 	fmt.Printf("%s\n", strings.Repeat("-", 75))
 	fmt.Printf("%-20s %15.2f %14s %10d %10d\n",
 		"TOTAL",
 		totalGPUHours,
-		"100.0%",
-		len(records),
-		0)
+		share,
+		runs,
+		manual)
 
 	fmt.Printf("\nTotal reservations: %d\n", len(records))
 	fmt.Printf("Unique users: %d\n", len(users))

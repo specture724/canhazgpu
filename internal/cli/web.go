@@ -1407,7 +1407,11 @@ func (ws *webServer) handleIndex(w http.ResponseWriter, r *http.Request) {
             
             const maxHours = Math.max(...data.users.map(u => u.gpu_hours));
             
+            let runs = 0;
+            let manual = 0;
             data.users.forEach(user => {
+                runs += user.run_count;
+                manual += user.manual_count;
                 const barWidth = (user.gpu_hours / maxHours) * 200;
                 
                 html += '<tr>';
@@ -1427,8 +1431,8 @@ func (ws *webServer) handleIndex(w http.ResponseWriter, r *http.Request) {
             html += '<td><strong>TOTAL</strong></td>';
             html += '<td><strong>' + data.total_gpu_hours.toFixed(2) + '</strong></td>';
             html += '<td><strong>100.0%</strong></td>';
-            html += '<td><strong>' + data.total_reservations + '</strong></td>';
-            html += '<td><strong>-</strong></td>';
+            html += '<td><strong>' + runs + '</strong></td>';
+            html += '<td><strong>' + manual + '</strong></td>';
             html += '</tr></tfoot>';
             html += '</table>';
             
