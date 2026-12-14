@@ -298,3 +298,19 @@ func TestDisplayGPUStatusTable_ConditionalModelColumn(t *testing.T) {
 	assert.Contains(t, outputWithModel, "MEMORY", "Should have MEMORY column")
 	assert.Contains(t, outputWithModel, "meta-llama/Llama-2-7b-chat-hf", "Should display the detected model")
 }
+
+func TestRemoteReservationDuration(t *testing.T) {
+	for _, tc := range []struct {
+		raw  string
+		want time.Duration
+	}{
+		{"52h 8m 9s", 52*time.Hour + 8*time.Minute + 9*time.Second},
+		{"0h 0m 45s", 45 * time.Second},
+		{"1h30m", 90 * time.Minute},
+		{"", 0},
+		{"unknown", 0},
+	} {
+		got := convertJSONToStatusInfo(JSONGPUStatus{Duration: tc.raw})
+		assert.Equal(t, tc.want, got.Duration, "remote duration %q", tc.raw)
+	}
+}
