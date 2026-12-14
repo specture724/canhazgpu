@@ -2034,8 +2034,7 @@ func (ws *webServer) handleAPIReport(w http.ResponseWriter, r *http.Request) {
 		}
 
 		// Add current usage to records
-		currentRecords := getCurrentUsageRecordsWeb(currentStatuses, endTime)
-		allRecords := append(historicalRecords, currentRecords...)
+		allRecords := reportRecords(historicalRecords, currentStatuses, startTime, endTime)
 
 		// Generate report data
 		report = generateReportData(allRecords, startTime, endTime, days)
@@ -2139,27 +2138,6 @@ func generateReportData(records []*types.UsageRecord, startTime, endTime time.Ti
 		EndDate:           endTime.Format("2006-01-02"),
 		Days:              days,
 	}
-}
-
-func getCurrentUsageRecordsWeb(statuses []gpu.GPUStatusInfo, endTime time.Time) []*types.UsageRecord {
-	var records []*types.UsageRecord
-
-	for _, status := range statuses {
-		if status.User != "" {
-			duration := status.Duration.Seconds()
-			startTime := endTime.Add(-status.Duration)
-			records = append(records, &types.UsageRecord{
-				User:            status.User,
-				GPUID:           status.GPUID,
-				StartTime:       types.FlexibleTime{Time: startTime},
-				EndTime:         types.FlexibleTime{Time: endTime},
-				Duration:        duration,
-				ReservationType: status.ReservationType,
-			})
-		}
-	}
-
-	return records
 }
 
 // Demo mode data generation
