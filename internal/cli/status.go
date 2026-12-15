@@ -411,12 +411,9 @@ func convertJSONToStatusInfo(j JSONGPUStatus) gpu.GPUStatusInfo {
 		Note:   j.Note,
 	}
 
-	// Parse duration if present
-	if j.Duration != "" {
-		// Duration is formatted as "Xh Ym Zs", we'll store it as-is for display
-		// but we need a time.Duration for the struct
-		// For remote status, we don't have the exact duration, so we'll estimate
-		status.Duration = 0 // Will use details field instead
+	// FormatDuration separates hours, minutes and seconds with spaces.
+	if duration, err := time.ParseDuration(strings.ReplaceAll(j.Duration, " ", "")); err == nil {
+		status.Duration = duration
 	}
 
 	status.ReservationType = strings.ToLower(j.ReservationType)
