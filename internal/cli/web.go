@@ -1407,7 +1407,11 @@ func (ws *webServer) handleIndex(w http.ResponseWriter, r *http.Request) {
             
             const maxHours = Math.max(...data.users.map(u => u.gpu_hours));
             
+            let runs = 0;
+            let manual = 0;
             data.users.forEach(user => {
+                runs += user.run_count;
+                manual += user.manual_count;
                 const barWidth = (user.gpu_hours / maxHours) * 200;
                 
                 html += '<tr>';
@@ -1427,8 +1431,8 @@ func (ws *webServer) handleIndex(w http.ResponseWriter, r *http.Request) {
             html += '<td><strong>TOTAL</strong></td>';
             html += '<td><strong>' + data.total_gpu_hours.toFixed(2) + '</strong></td>';
             html += '<td><strong>100.0%</strong></td>';
-            html += '<td><strong>' + data.total_reservations + '</strong></td>';
-            html += '<td><strong>-</strong></td>';
+            html += '<td><strong>' + runs + '</strong></td>';
+            html += '<td><strong>' + manual + '</strong></td>';
             html += '</tr></tfoot>';
             html += '</table>';
             
@@ -2034,8 +2038,7 @@ func (ws *webServer) handleAPIReport(w http.ResponseWriter, r *http.Request) {
 		}
 
 		// Add current usage to records
-		currentRecords := getCurrentUsageRecordsWeb(currentStatuses, endTime)
-		allRecords := append(historicalRecords, currentRecords...)
+		allRecords := reportRecords(historicalRecords, currentStatuses, startTime, endTime)
 
 		// Generate report data
 		report = generateReportData(allRecords, startTime, endTime, days)
@@ -2139,27 +2142,6 @@ func generateReportData(records []*types.UsageRecord, startTime, endTime time.Ti
 		EndDate:           endTime.Format("2006-01-02"),
 		Days:              days,
 	}
-}
-
-func getCurrentUsageRecordsWeb(statuses []gpu.GPUStatusInfo, endTime time.Time) []*types.UsageRecord {
-	var records []*types.UsageRecord
-
-	for _, status := range statuses {
-		if status.User != "" {
-			duration := status.Duration.Seconds()
-			startTime := endTime.Add(-status.Duration)
-			records = append(records, &types.UsageRecord{
-				User:            status.User,
-				GPUID:           status.GPUID,
-				StartTime:       types.FlexibleTime{Time: startTime},
-				EndTime:         types.FlexibleTime{Time: endTime},
-				Duration:        duration,
-				ReservationType: status.ReservationType,
-			})
-		}
-	}
-
-	return records
 }
 
 // Demo mode data generation

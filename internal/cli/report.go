@@ -66,8 +66,7 @@ func runReport(cmd *cobra.Command, args []string) error {
 	}
 
 	// Add current usage to records
-	currentRecords := getCurrentUsageRecords(currentStatuses, endTime)
-	allRecords := append(historicalRecords, currentRecords...)
+	allRecords := reportRecords(historicalRecords, currentStatuses, startTime, endTime)
 
 	// Generate and display report
 	if reportJSONOutput {
@@ -79,30 +78,37 @@ func runReport(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
-func getCurrentUsageRecords(statuses []gpu.GPUStatusInfo, now time.Time) []*types.UsageRecord {
-	var records []*types.UsageRecord
-
-	for _, status := range statuses {
-		if status.Status == "IN_USE" && status.User != "" {
-			// Calculate duration from start time to now
-			duration := now.Sub(status.LastHeartbeat).Seconds()
-			if status.ReservationType == types.ReservationTypeManual && !status.ExpiryTime.IsZero() {
-				// For manual reservations, use the actual elapsed time
-				duration = status.Duration.Seconds()
-			}
-
-			record := &types.UsageRecord{
-				User:            status.User,
-				GPUID:           status.GPUID,
-				StartTime:       types.FlexibleTime{Time: status.LastHeartbeat.Add(-status.Duration)},
-				EndTime:         types.FlexibleTime{Time: now},
-				Duration:        duration,
-				ReservationType: status.ReservationType,
-			}
-			records = append(records, record)
+// reportRecords limits completed and active reservations to the report window.
+func reportRecords(history []*types.UsageRecord, statuses []gpu.GPUStatusInfo, start, end time.Time) []*types.UsageRecord {
+	records := make([]*types.UsageRecord, 0, len(history)+len(statuses))
+	add := func(record types.UsageRecord) {
+		if record.StartTime.ToTime().Before(start) {
+			record.StartTime = types.FlexibleTime{Time: start}
+		}
+		if record.EndTime.ToTime().After(end) {
+			record.EndTime = types.FlexibleTime{Time: end}
+		}
+		record.Duration = record.EndTime.ToTime().Sub(record.StartTime.ToTime()).Seconds()
+		if record.Duration > 0 {
+			records = append(records, &record)
 		}
 	}
-
+	for _, record := range history {
+		if !record.StartTime.ToTime().IsZero() {
+			add(*record)
+		}
+	}
+	for _, status := range statuses {
+		if status.Status == "IN_USE" && status.User != "" {
+			add(types.UsageRecord{
+				User:            status.User,
+				GPUID:           status.GPUID,
+				StartTime:       types.FlexibleTime{Time: end.Add(-status.Duration)},
+				EndTime:         types.FlexibleTime{Time: end},
+				ReservationType: status.ReservationType,
+			})
+		}
+	}
 	return records
 }
 
@@ -150,7 +156,10 @@ func displayReport(records []*types.UsageRecord, startTime, endTime time.Time) {
 	fmt.Printf("%s\n", strings.Repeat("-", 75))
 
 	totalGPUHours := totalDuration / 3600.0
+	runs, manual := 0, 0
 	for _, user := range users {
+		runs += userRunCount[user]
+		manual += userManualCount[user]
 		percentage := (userUsage[user] / totalDuration) * 100
 		fmt.Printf("%-20s %15.2f %14.1f%% %10d %10d\n",
 			user,
@@ -161,13 +170,17 @@ func displayReport(records []*types.UsageRecord, startTime, endTime time.Time) {
 	}
 
 	// Display summary
+	share := "0.0%"
+	if totalDuration > 0 {
+		share = "100.0%"
+	}
 	fmt.Printf("%s\n", strings.Repeat("-", 75))
 	fmt.Printf("%-20s %15.2f %14s %10d %10d\n",
 		"TOTAL",
 		totalGPUHours,
-		"100.0%",
-		len(records),
-		0)
+		share,
+		runs,
+		manual)
 
 	fmt.Printf("\nTotal reservations: %d\n", len(records))
 	fmt.Printf("Unique users: %d\n", len(users))
